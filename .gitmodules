@@ -7,3 +7,7 @@
 [submodule "crazyflie-firmware"]
 	path = crazyflie-firmware
 	url = https://github.com/moisesmata/crazyflie-firmware.git
+[submodule "a2r_mocap"]
+	path = a2r_mocap
+	url = https://github.com/A2R-Lab/a2r_mocap.git
+	branch = aris/visualizer

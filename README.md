@@ -49,6 +49,37 @@ Brushless example (replace the URI with the one selected in the menu):
 ./cf-container flash tinysdp_ct radio://0/80/2M/E7E7E7E7E7
 ```
 
+## Motion capture and visualizer
+
+The `a2r_mocap/` submodule provides the NatNet receiver and optional Viser
+visualizer. It is pinned to a commit from `aris/visualizer`; normal submodule
+updates reproduce that commit rather than following the branch automatically.
+
+From this repository's root:
+
+```bash
+git submodule update --init a2r_mocap
+make -C a2r_mocap/docker/dev build
+make -C a2r_mocap/docker/dev visualizer \
+  MOCAP_SERVER="<motive-ip>" MOCAP_LOCAL="<local-client-ip>"
+```
+
+Open the localhost URL printed by Viser. Use `VISER_PORT=8081` if needed.
+The mocap viewer runs in its own container using the host's network route to
+Motive. Its dependencies are supplied by the mocap image. It displays markers,
+rigid-body origins and orientation axes, marker connections, and camera locations;
+it does not forward poses to the Crazyflie estimator.
+
+For a hardware-free preview or the Python tests:
+
+```bash
+make -C a2r_mocap/docker/dev visualizer-demo
+make -C a2r_mocap/docker/dev visualizer-test
+```
+
+See [the mocap README](a2r_mocap/README.md) for display controls, coordinate
+conventions, and tracking-loss behavior.
+
 ## Drone picker
 
 Built with Textual and Typer. Scan, select a drone, or enter a URI manually. Scanning covers the default radio address and saved addresses; enter a custom-address URI once to include it in future scans.
