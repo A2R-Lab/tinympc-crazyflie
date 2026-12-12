@@ -2,7 +2,7 @@
 
 A²R Lab uses this repository to develop and test experimental TinyMPC controllers on Crazyflie hardware. Individual branches contain work in progress.
 
-The TinyMPC organization maintains the official Crazyflie integration in a separate repository that is currently private.
+For the official Crazyflie integration, see [TinyMPC/tinympc-crazyflie](https://github.com/TinyMPC/tinympc-crazyflie).
 
 ## Research branches
 
