@@ -1,6 +1,6 @@
 # TinyMPC Eigen Controller
 
-This is the supported out-of-tree TinyMPC controller on `main`.
+This out-of-tree controller is the baseline for the [A²R Lab research sandbox](../../README.md).
 
 ## Build
 
@@ -52,5 +52,5 @@ CLOAD_CMDS="-w radio://0/80/2M/E7E7E7E7E7" make cload
 ## Controller Behavior
 
 - The controller uses the Crazyflie out-of-tree app/controller build flow.
-- `en_traj` in `src/controller_tinympc.cpp` is a compile-time flag, not a runtime Crazyflie parameter.
-- On `main`, `en_traj` defaults to `false`, so the controller follows commander/setpoints unless you explicitly turn the baked trajectory back on in source.
+- On `main`, the compile-time flag `en_traj` in [controller_tinympc.cpp](src/controller_tinympc.cpp) defaults to `true`. Selecting TinyMPC starts the stored figure eight.
+- To follow commander setpoints, set `en_traj` to `false` and rebuild the firmware.

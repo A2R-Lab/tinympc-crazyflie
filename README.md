@@ -1,19 +1,24 @@
-# TinyMPC Crazyflie
+# TinyMPC on Crazyflie — A²R Lab Research Sandbox
 
-`main` ships a single supported out-of-tree controller: `apps/controller_tinympc_eigen`.
+A²R Lab uses this repository to develop and test experimental TinyMPC controllers on Crazyflie hardware. Individual branches contain work in progress.
 
-The experimental task-based and PSD obstacle-avoidance controller has been split out of the default path. Preserve or continue that work on the `research/eigen-task-psd` branch instead of `main`.
+The TinyMPC organization maintains the official Crazyflie integration in a separate repository that is currently private.
 
-## Build The Supported Controller
+## Research branches
 
-1. Clone the repository with submodules:
+- `main` contains the [TinyMPC Eigen controller](apps/controller_tinympc_eigen/) used as the research baseline.
+- [`research/eigen-task-psd`](https://github.com/A2R-Lab/tinympc-crazyflie/tree/research/eigen-task-psd) contains the task-based controller and PSD obstacle-avoidance experiments.
+
+## Build the research baseline
+
+1. Clone the repository with submodules.
 
 ```bash
 git clone --recursive git@github.com:A2R-Lab/tinympc-crazyflie.git
 cd tinympc-crazyflie
 ```
 
-2. Build from the controller app directory, not from the repository root:
+2. Build from the controller app directory.
 
 ```bash
 cd apps/controller_tinympc_eigen
@@ -21,7 +26,7 @@ make clean
 make
 ```
 
-3. Flash from the same directory:
+3. Flash from the same directory.
 
 ```bash
 CLOAD_CMDS="-w radio://0/80/2M/E7E7E7E7E7" make cload
@@ -29,7 +34,6 @@ CLOAD_CMDS="-w radio://0/80/2M/E7E7E7E7E7" make cload
 
 ## Notes
 
-- `controller_tinympc_eigen` is the supported controller on `main`.
 - The controller build wraps the Crazyflie firmware build system automatically.
 - On macOS, the app `Makefile` auto-detects GNU `coreutils` and `gnu-sed` shims when Homebrew provides them.
-- Trajectory playback in `controller_tinympc_eigen` is controlled by the compile-time `en_traj` flag in `src/controller_tinympc.cpp`.
+- On `main`, selecting TinyMPC starts the stored figure eight by default. See [controller behavior](apps/controller_tinympc_eigen/README.md#controller-behavior) to use commander setpoints.
