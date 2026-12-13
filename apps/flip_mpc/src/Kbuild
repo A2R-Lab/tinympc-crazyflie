@@ -1,0 +1,2 @@
+obj-y += flip_controller.o guard.o
+ccflags-y += -O3 -fstack-usage

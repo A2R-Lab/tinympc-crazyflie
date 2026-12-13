@@ -1,0 +1,1169 @@
+diff --git a/src/config/config.h b/src/config/config.h
+index ab3a708d..bca9597e 100644
+--- a/src/config/config.h
++++ b/src/config/config.h
+@@ -99,7 +99,11 @@
+ #define ACTIVE_MARKER_TASK_PRI    3
+ #define AI_DECK_TASK_PRI          1
+ #define UART2_TASK_PRI            3
+-#define CRTP_SRV_TASK_PRI         0
++#ifdef FLIP_MPC_APP
++#define CRTP_SRV_TASK_PRI          2  // Drain CRTP link polling above the MPC worker.
++#else
++#define CRTP_SRV_TASK_PRI          0
++#endif
+ #define PLATFORM_SRV_TASK_PRI     0
+ 
+ // Not compiled
+@@ -174,7 +178,7 @@
+ #define MEM_TASK_STACKSIZE              (2 * configMINIMAL_STACK_SIZE)
+ #define PARAM_TASK_STACKSIZE            (2 * configMINIMAL_STACK_SIZE)
+ #define SENSORS_TASK_STACKSIZE          (2 * configMINIMAL_STACK_SIZE)
+-#define STABILIZER_TASK_STACKSIZE       (3 * configMINIMAL_STACK_SIZE)
++#define STABILIZER_TASK_STACKSIZE       (1024)
+ #define RATE_SUPERVISOR_TASK_STACKSIZE  configMINIMAL_STACK_SIZE
+ #define NRF24LINK_TASK_STACKSIZE        configMINIMAL_STACK_SIZE
+ #define ESKYLINK_TASK_STACKSIZE         configMINIMAL_STACK_SIZE
+diff --git a/src/drivers/interface/motors.h b/src/drivers/interface/motors.h
+index e747e886..a3232511 100644
+--- a/src/drivers/interface/motors.h
++++ b/src/drivers/interface/motors.h
+@@ -59,6 +59,7 @@
+ #define MOTORS_GPIO_AF_CFG(a,b,c) GPIO_PinAFConfig(a,b,c)
+ 
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_ONESHOT125
++  #define MOTORS_PROTOCOL_STRING       "ONESHOT125"
+ /**
+  * *WARNING* Make sure the brushless driver is configured correctly as on the Crazyflie with normal
+  * brushed motors connected they can turn on at full speed when it is powered on!
+@@ -75,6 +76,7 @@
+   #define MOTORS_BL_PWM_PRESCALE       (uint16_t)(MOTORS_BL_PWM_PRESCALE_RAW - 1)
+   #define MOTORS_BL_POLARITY           TIM_OCPolarity_Low
+ #elif defined(CONFIG_MOTORS_ESC_PROTOCOL_ONESHOT42)
++  #define MOTORS_PROTOCOL_STRING       "ONESHOT42"
+ /**
+  * *WARNING* Make sure the brushless driver is configured correctly as on the Crazyflie with normal
+  * brushed motors connected they can turn on at full speed when it is powered on!
+@@ -98,12 +100,19 @@
+  */
+ #ifdef CONFIG_MOTORS_DSHOT_PWM_150KHZ
+   #define MOTORS_BL_PWM_PERIOD         (TIM_CLOCK_HZ / 150000) // 150kHz bitrate DHSOT150
++  #define MOTORS_PROTOCOL_STRING       "DSHOT150"
+ #endif
+ #ifdef CONFIG_MOTORS_DSHOT_PWM_300KHZ
+   #define MOTORS_BL_PWM_PERIOD         (TIM_CLOCK_HZ / 300000) // 300kHz bitrate DHSOT300
++  #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++    #define MOTORS_PROTOCOL_STRING     "BIDIR-DSHOT300"
++  #else
++    #define MOTORS_PROTOCOL_STRING     "DSHOT300"
++  #endif
+ #endif
+ #ifdef CONFIG_MOTORS_DSHOT_PWM_600KHZ
+   #define MOTORS_BL_PWM_PERIOD         (TIM_CLOCK_HZ / 600000) // 600kHz bitrate DHSOT600
++  #define MOTORS_PROTOCOL_STRING       "DSHOT600"
+ #endif
+   #define MOTORS_BL_PWM_PRESCALE       (0)
+   #define MOTORS_BL_POLARITY           TIM_OCPolarity_Low
+@@ -115,8 +124,14 @@
+   #define DSHOT_MAX_THROTTLE           2047
+   #define DSHOT_RANGE                  (DSHOT_MAX_THROTTLE - DSHOT_MIN_THROTTLE)
+ 
++  #define DSHOT_TELEMETRY_MIN_GCR_EDGES    7
++  #define DSHOT_TELEMETRY_MAX_GCR_EDGES   22
++
++  #define DSHOT_TELEMETRY_GCR_BIT_PERIOD  (uint32_t)(TIM_CLOCK_HZ * 2.4e-6) // 2.4us GCR bit period
++
+   #define MOTORS_BL_PWM_CNT_FOR_HIGH   1
+ #else
++  #define MOTORS_PROTOCOL_STRING       "PWM400"
+ /**
+  * *WARNING* Make sure the brushless driver is configured correctly as on the Crazyflie with normal
+  * brushed motors connected they can turn on at full speed when it is powered on!
+@@ -230,11 +245,13 @@ typedef struct
+   uint32_t      timDbgStop;
+   uint32_t      timPeriod;
+   uint16_t      timPrescaler;
++  uint16_t      timChannel;
+   DMA_Stream_TypeDef *DMA_stream;
+   uint32_t      DMA_Channel;
+   uint32_t      DMA_PerifAddr;
+   uint16_t      TIM_DMASource;
+   uint8_t       DMA_IRQChannel;
++  uint32_t      DMA_ITFlag_TC;
+   /* Function pointers */
+   void (*setCompare)(TIM_TypeDef* TIMx, uint32_t Compare);
+   uint32_t (*getCompare)(TIM_TypeDef* TIMx);
+@@ -312,11 +329,21 @@ int motorsESCIsHi(uint32_t id);
+ 
+ int motorsESCIsLo(uint32_t id);
+ 
++/**
++ * Reset ESCs. Only for brushless motors with ESC reset pin.
++ */
++void motorsResetESCs(void);
++
+ /**
+  * Send DSHOT for all motors at once. Must be prepared first with motorsPrepareDshot()
+  */
+ void motorsBurstDshot();
+ 
++/**
++ * Enable or disable bidirectional DSHOT communication. This will potentially reboot the ESC.
++ */
++void motorsDshotBidirectionalEnable(bool enable);
++
+ /**
+  * Set the PWM ratio of the motor 'id'
+  */
+@@ -327,6 +354,21 @@ void motorsSetRatio(uint32_t id, uint16_t ratio);
+  */
+ uint16_t motorsGetRatio(uint32_t id);
+ 
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++#define MOTORS_RPM_INVALID (UINT16_MAX)
++/**
++ * Get the last measured RPM of the motor 'id'. Returns MOTORS_RPM_INVALID if
++ * telemetry is unavailable.
++ */
++uint16_t motorsGetRPM(uint32_t motorId);
++/** Return a coherent, valid ESC reply from the last 3 ms in mechanical RPM.
++ * timestampUs is the start of the corresponding response window on the
++ * usecTimestamp() clock, truncated to 32 bits. 0 RPM is valid at rest.
++ * A false result leaves both output arguments untouched.
++ */
++bool motorsGetFreshRpm(uint32_t id, uint16_t *rpm, uint32_t *timestampUs);
++#endif
++
+ /**
+  * FreeRTOS Task to test the Motors driver
+  */
+diff --git a/src/drivers/src/motors.c b/src/drivers/src/motors.c
+index 1cc8b349..b9cc06f6 100644
+--- a/src/drivers/src/motors.c
++++ b/src/drivers/src/motors.c
+@@ -25,6 +25,13 @@
+  * motors.c - Motor driver
+  *
+  * This code mainly interfacing the PWM peripheral lib of ST.
++ * 
++ * Bidirectional DSHOT telemetry driver based on code from:
++ *     R. Busetto, E. Cereda, M. Forgione, G. Maroni, D. Piga, D. Palossi,
++ *     "Nonlinear System Identification Nano-drone Benchmark",
++ *     arXiv preprint arXiv:2512.14450, 2025. https://arxiv.org/abs/2512.14450
++ * If you find it useful for your research, academic citations are appreciated.
++ * 
+  */
+ #define DEBUG_MODULE "MTR-DRV"
+ 
+@@ -51,13 +58,42 @@
+ static uint8_t motorSetEnable = 0;
+ static uint16_t motorPowerSet[] = {0, 0, 0, 0}; // user-requested PWM signals (overrides)
+ static uint16_t motor_ratios[] = {0, 0, 0, 0};  // actual PWM signals
++static uint16_t timPolarity;
+ 
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+ static DMA_InitTypeDef DMA_InitStructureShare;
+ // Memory buffer for DSHOT bits
+ static uint32_t dshotDmaBuffer[NBR_OF_MOTORS][DSHOT_DMA_BUFFER_SIZE];
+-static void motorsDshotDMASetup();
+-static volatile uint32_t dmaWait;
++static void motorsDshotSetup();
++static void motorsDshotOutputSetup(int id);
++
++#define DSHOT_TELEMETRY_INVALID         (UINT16_MAX)
++#define DSHOT_RPM_INVALID              (UINT16_MAX)
++
++typedef enum {
++  DSHOT_STATE_IDLE = 0,
++  DSHOT_STATE_OUTPUT,
++  DSHOT_STATE_INPUT,
++} dshotState_t;
++
++static dshotState_t dshotState[NBR_OF_MOTORS] = {
++  DSHOT_STATE_IDLE, DSHOT_STATE_IDLE, DSHOT_STATE_IDLE, DSHOT_STATE_IDLE
++};
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++static uint8_t motorNbrOfPoles = CONFIG_MOTORS_NBR_OF_POLES;
++
++static uint32_t dshotDmaInputBuffer[NBR_OF_MOTORS][DSHOT_TELEMETRY_MAX_GCR_EDGES];
++static uint16_t dshotTelemetryPackets[NBR_OF_MOTORS] = {
++  DSHOT_TELEMETRY_INVALID, DSHOT_TELEMETRY_INVALID, DSHOT_TELEMETRY_INVALID, DSHOT_TELEMETRY_INVALID
++};
++static volatile uint32_t rpmSequence[NBR_OF_MOTORS];
++static volatile uint32_t rpmWindowUs[NBR_OF_MOTORS];
++static volatile uint32_t rpmStampUs[NBR_OF_MOTORS];
++static volatile uint16_t motorRPMs[NBR_OF_MOTORS] = {
++  DSHOT_RPM_INVALID, DSHOT_RPM_INVALID, DSHOT_RPM_INVALID, DSHOT_RPM_INVALID
++};
++#endif
+ #endif
+ 
+ void motorsPlayTone(uint16_t frequency, uint16_t duration_msec);
+@@ -193,7 +229,7 @@ float motorsCompensateBatteryVoltage(uint32_t id, float iThrust, float supplyVol
+ 
+ /* Public functions */
+ 
+-//Initialization. Will set all motors ratio to 0%
++//Initialization. Will set all motors ratio to 0%.
+ void motorsInit(const MotorPerifDef** motorMapSelect)
+ {
+   int i;
+@@ -210,11 +246,15 @@ void motorsInit(const MotorPerifDef** motorMapSelect)
+ 
+   motorMap = motorMapSelect;
+ 
+-  DEBUG_PRINT("Using %s motor driver\n", motorMap[0]->drvType == BRUSHED ? "brushed" : "brushless");
++  DEBUG_PRINT("Using %s motor driver: %s\n", 
++    motorMap[0]->drvType == BRUSHED ? "brushed" : "brushless", 
++    motorMap[0]->drvType == BRUSHED ? "PWM" : MOTORS_PROTOCOL_STRING);
+ 
+   if (motorMap[MOTOR_M1]->hasPC15ESCReset)
+   {
+     MOTORS_RCC_GPIO_CMD(RCC_AHB1Periph_GPIOC, ENABLE);
++    // Don't reset just yet but when we start sending DSHOT signals
++    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_SET);
+     // Configure the GPIO for CF-BL ESC RST
+     GPIO_StructInit(&GPIO_InitStructure);
+     GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
+@@ -222,13 +262,11 @@ void motorsInit(const MotorPerifDef** motorMapSelect)
+     GPIO_InitStructure.GPIO_Speed = GPIO_Speed_2MHz;
+     GPIO_InitStructure.GPIO_Pin = GPIO_Pin_15;
+     GPIO_Init(GPIOC, &GPIO_InitStructure);
+-    // Hold reset for all CF-BL ESC:s by pulling low.
+-    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_RESET);
+   }
+ 
+   for (i = 0; i < NBR_OF_MOTORS; i++)
+   {
+-    //Clock the gpio and the timers
++    // Clock the gpio and the timers
+     MOTORS_RCC_GPIO_CMD(motorMap[i]->gpioPerif, ENABLE);
+     MOTORS_RCC_GPIO_CMD(motorMap[i]->gpioPowerswitchPerif, ENABLE);
+     MOTORS_RCC_TIM_CMD(motorMap[i]->timPerif, ENABLE);
+@@ -253,10 +291,7 @@ void motorsInit(const MotorPerifDef** motorMapSelect)
+     GPIO_InitStructure.GPIO_Pin = motorMap[i]->gpioPin;
+     GPIO_Init(motorMap[i]->gpioPort, &GPIO_InitStructure);
+ 
+-    //Map timers to alternate functions
+-    MOTORS_GPIO_AF_CFG(motorMap[i]->gpioPort, motorMap[i]->gpioPinSource, motorMap[i]->gpioAF);
+-
+-    //Timer configuration
++    // Timer configuration
+     TIM_TimeBaseStructure.TIM_Period = motorMap[i]->timPeriod;
+     TIM_TimeBaseStructure.TIM_Prescaler = motorMap[i]->timPrescaler;
+     TIM_TimeBaseStructure.TIM_ClockDivision = 0;
+@@ -264,38 +299,41 @@ void motorsInit(const MotorPerifDef** motorMapSelect)
+     TIM_TimeBaseStructure.TIM_RepetitionCounter = 0;
+     TIM_TimeBaseInit(motorMap[i]->tim, &TIM_TimeBaseStructure);
+ 
++    TIM_ARRPreloadConfig(motorMap[i]->tim, DISABLE);
++
++    timPolarity = motorMap[i]->timPolarity;
++  #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++      // For bidirectional DSHOT we need active high PWM
++      timPolarity = (timPolarity == TIM_OCPolarity_High) ? TIM_OCPolarity_Low : TIM_OCPolarity_High;
++  #endif
+     // PWM channels configuration (All identical!)
+     TIM_OCInitStructure.TIM_OCMode = TIM_OCMode_PWM1;
+     TIM_OCInitStructure.TIM_OutputState = TIM_OutputState_Enable;
+     TIM_OCInitStructure.TIM_Pulse = 0;
+-    TIM_OCInitStructure.TIM_OCPolarity = motorMap[i]->timPolarity;
++    TIM_OCInitStructure.TIM_OCPolarity = timPolarity;
+     TIM_OCInitStructure.TIM_OCIdleState = TIM_OCIdleState_Set;
+ 
+     // Configure Output Compare for PWM
+     motorMap[i]->ocInit(motorMap[i]->tim, &TIM_OCInitStructure);
+     motorMap[i]->preloadConfig(motorMap[i]->tim, TIM_OCPreload_Enable);
++
++    // Map timers to alternate functions
++    MOTORS_GPIO_AF_CFG(motorMap[i]->gpioPort, motorMap[i]->gpioPinSource, motorMap[i]->gpioAF);
+   }
+ 
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+-  motorsDshotDMASetup();
+-#endif
+-
++  motorsDshotSetup();
++#else
+   // Start the timers
+   for (i = 0; i < NBR_OF_MOTORS; i++)
+   {
+     TIM_Cmd(motorMap[i]->tim, ENABLE);
+   }
+-
+-  isInit = true;
+-
+   // Output zero power
+   motorsStop();
++#endif
+ 
+-  if (motorMap[MOTOR_M1]->hasPC15ESCReset)
+-  {
+-    // Release reset for all CF-BL ESC:s after motor signal is activated
+-    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_SET);
+-  }
++  isInit = true;
+ }
+ 
+ void motorsDeInit(const MotorPerifDef** motorMapSelect)
+@@ -320,6 +358,9 @@ void motorsDeInit(const MotorPerifDef** motorMapSelect)
+ 
+ bool motorsTest(void)
+ {
++#ifdef CACHE_BENCH_MOTOR_INHIBIT
++  return isInit;
++#endif
+   int i;
+ 
+   for (i = 0; i < sizeof(MOTORS) / sizeof(*MOTORS); i++)
+@@ -358,23 +399,35 @@ void motorsStop()
+ #endif
+ }
+ 
++void motorsResetESCs(void)
++{
++  // Due to complicated ESC startup behavior, it is best to have the DHOT output
++  // running when we release the reset so it doesn't enter bootloader mode so
++  // that it detects the DHOT signal correct (inverted or none-inverted). So we
++  // wait and do the reset first when the stabalizer task is running.
++  if (motorMap[0]->hasPC15ESCReset)
++  {
++    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_RESET);
++    vTaskDelay(M2T(1));
++    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_SET);
++  }
++}
++
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+-static void motorsDshotDMASetup()
++static void motorsDshotSetup()
+ {
+-  NVIC_InitTypeDef NVIC_InitStructure;
++  NVIC_InitTypeDef  NVIC_InitStructure;
+ 
+   /* DMA clock enable */
+   RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE);
+ 
+-  // Preparation of common things in DMA setup struct
++  // Preparation of common things in DMA setup struct that will be the same every time
+   DMA_InitStructureShare.DMA_MemoryInc = DMA_MemoryInc_Enable;
+   DMA_InitStructureShare.DMA_MemoryBurst = DMA_MemoryBurst_Single;
+   DMA_InitStructureShare.DMA_MemoryDataSize = DMA_MemoryDataSize_Word;
+-  DMA_InitStructureShare.DMA_BufferSize = DSHOT_DMA_BUFFER_SIZE;
+   DMA_InitStructureShare.DMA_PeripheralInc = DMA_PeripheralInc_Disable;
+   DMA_InitStructureShare.DMA_PeripheralDataSize = DMA_PeripheralDataSize_Word;
+   DMA_InitStructureShare.DMA_PeripheralBurst = DMA_PeripheralBurst_Single;
+-  DMA_InitStructureShare.DMA_DIR = DMA_DIR_MemoryToPeripheral;
+   DMA_InitStructureShare.DMA_Mode = DMA_Mode_Normal;
+   DMA_InitStructureShare.DMA_Priority = DMA_Priority_High;
+   DMA_InitStructureShare.DMA_FIFOMode = DMA_FIFOMode_Disable;
+@@ -382,18 +435,218 @@ static void motorsDshotDMASetup()
+ 
+   for (int i = 0; i < NBR_OF_MOTORS; i++)
+   {
+-    DMA_InitStructureShare.DMA_PeripheralBaseAddr = motorMap[i]->DMA_PerifAddr;
+-    DMA_InitStructureShare.DMA_Memory0BaseAddr = (uint32_t)dshotDmaBuffer[i];
+-    DMA_InitStructureShare.DMA_Channel = motorMap[i]->DMA_Channel;
+-    DMA_Init(motorMap[i]->DMA_stream, &DMA_InitStructureShare);
+-
++#ifndef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++//    motorsDshotOutputSetup(i);
++#endif
+     NVIC_InitStructure.NVIC_IRQChannel = motorMap[i]->DMA_IRQChannel;
+     NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_MOTORS_PRI;
+     NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
+     NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
+     NVIC_Init(&NVIC_InitStructure);
+   }
++
++  NVIC_InitStructure.NVIC_IRQChannel = TIM2_IRQn;
++  NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_MOTORS_PRI;
++  NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
++  NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
++  NVIC_Init(&NVIC_InitStructure);
++}
++
++static void motorsDshotOutputSetup(int id)
++{
++
++  TIM_Cmd(motorMap[id]->tim, DISABLE);
++  motorMap[id]->tim->ARR = motorMap[id]->timPeriod;
++  motorMap[id]->tim->CNT = 0;
++  TIM_ClearITPendingBit(motorMap[id]->tim, TIM_IT_Update);
++  TIM_ITConfig(motorMap[id]->tim, TIM_IT_Update, DISABLE);
++  TIM_Cmd(motorMap[id]->tim, ENABLE);
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  TIM_OCInitTypeDef TIM_OCInitStructure;
++  TIM_OCInitStructure.TIM_OCMode = TIM_OCMode_PWM1;
++  TIM_OCInitStructure.TIM_OutputState = TIM_OutputState_Enable;
++  TIM_OCInitStructure.TIM_Pulse = 0;
++  TIM_OCInitStructure.TIM_OCPolarity = timPolarity;
++  TIM_OCInitStructure.TIM_OCIdleState = TIM_OCIdleState_Set;
++  // Configure Output Compare for PWM
++  motorMap[id]->ocInit(motorMap[id]->tim, &TIM_OCInitStructure);
++  motorMap[id]->preloadConfig(motorMap[id]->tim, TIM_OCPreload_Enable);
++#endif
++
++  DMA_InitStructureShare.DMA_BufferSize = DSHOT_DMA_BUFFER_SIZE;
++  DMA_InitStructureShare.DMA_DIR = DMA_DIR_MemoryToPeripheral;
++  DMA_InitStructureShare.DMA_PeripheralBaseAddr = motorMap[id]->DMA_PerifAddr;
++  DMA_InitStructureShare.DMA_Memory0BaseAddr = (uint32_t)dshotDmaBuffer[id];
++  DMA_InitStructureShare.DMA_Channel = motorMap[id]->DMA_Channel;
++  DMA_Init(motorMap[id]->DMA_stream, &DMA_InitStructureShare);
++}
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++static void motorsDshotInputSetup(int id)
++{
++  dshotState[id] = DSHOT_STATE_INPUT;
++  rpmWindowUs[id] = (uint32_t)usecTimestamp();
++
++  TIM_ICInitTypeDef TIM_ICInitStructure;
++
++  TIM_ICInitStructure.TIM_Channel = motorMap[id]->timChannel;
++  TIM_ICInitStructure.TIM_ICPolarity = TIM_ICPolarity_BothEdge;
++  TIM_ICInitStructure.TIM_ICSelection = TIM_ICSelection_DirectTI;
++  TIM_ICInitStructure.TIM_ICPrescaler = TIM_ICPSC_DIV1;
++  TIM_ICInitStructure.TIM_ICFilter = 0x02;
++  TIM_ICInit(motorMap[id]->tim, &TIM_ICInitStructure);
++
++  if (dshotState[0] == DSHOT_STATE_INPUT &&
++      dshotState[2] == DSHOT_STATE_INPUT &&
++      dshotState[3] == DSHOT_STATE_INPUT) {
++    // Reconfigure timer for input capture when M1,M3 and M4 has sent their telemetry.
++    TIM_Cmd(motorMap[1]->tim, DISABLE);
++    motorMap[id]->tim->ARR = TIM_CLOCK_HZ / 10000; // 100us max interval
++    motorMap[id]->tim->CNT = 0;
++    // Special case for M2 to trigger interrupt after 100us to start its cycle.
++    TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
++    TIM_ITConfig(motorMap[1]->tim, TIM_IT_Update, ENABLE);
++    TIM_Cmd(motorMap[1]->tim, ENABLE);
++  }
++
++  if (dshotState[1] == DSHOT_STATE_INPUT) {
++    // Reconfigure timer for input capture, without interrupt.
++    TIM_Cmd(motorMap[1]->tim, DISABLE);
++    motorMap[1]->tim->ARR = TIM_CLOCK_HZ / 10000; // 100us max interval
++    motorMap[1]->tim->CNT = 0;
++    TIM_Cmd(motorMap[1]->tim, ENABLE);
++   }
++
++  // Only changing what is different from output setup
++  DMA_InitStructureShare.DMA_BufferSize = DSHOT_TELEMETRY_MAX_GCR_EDGES;
++  DMA_InitStructureShare.DMA_DIR = DMA_DIR_PeripheralToMemory;
++  DMA_InitStructureShare.DMA_PeripheralBaseAddr = motorMap[id]->DMA_PerifAddr;
++  DMA_InitStructureShare.DMA_Memory0BaseAddr = (uint32_t)dshotDmaInputBuffer[id];
++  DMA_InitStructureShare.DMA_Channel = motorMap[id]->DMA_Channel;
++  DMA_Init(motorMap[id]->DMA_stream, &DMA_InitStructureShare);
++  /* Enable TIM DMA Requests*/
++  TIM_DMACmd(motorMap[id]->tim, motorMap[id]->TIM_DMASource, ENABLE);
++  DMA_ITConfig(motorMap[id]->DMA_stream, DMA_IT_TC, ENABLE);
++  /* Enable DMA TIM Stream */
++  DMA_Cmd(motorMap[id]->DMA_stream, ENABLE);
+ }
++
++static uint16_t dshotDecodeTelemetryPacket(const uint32_t *buffer, uint32_t gcrEdges)
++{
++  // Source: https://github.com/betaflight/betaflight/blob/0b94db5fee44ec5af9f899a229aa329c90cbd8a8/src/platform/common/stm32/pwm_output_dshot_shared.c#L164
++  uint32_t value = 0;
++  if (gcrEdges <= DSHOT_TELEMETRY_MIN_GCR_EDGES || gcrEdges > DSHOT_TELEMETRY_MAX_GCR_EDGES)
++    return DSHOT_TELEMETRY_INVALID;
++  uint32_t oldValue = buffer[0];
++  int bits = 0;
++  int len;
++  for (uint32_t i = 1; i <= gcrEdges; i++) {
++      if (i < gcrEdges) {
++          int diff = buffer[i] - oldValue;
++          if (bits >= 21) {
++              break;
++          }
++          len = (diff + (DSHOT_TELEMETRY_GCR_BIT_PERIOD / 2)) / DSHOT_TELEMETRY_GCR_BIT_PERIOD;
++      } else {
++          len = 21 - bits;
++      }
++
++      if (len <= 0 || len > (21 - bits)) return DSHOT_TELEMETRY_INVALID;
++      value <<= len;
++      value |= 1u << (len - 1);
++      if (i < gcrEdges) oldValue = buffer[i];
++      bits += len;
++  }
++  if (bits != 21) {
++      return DSHOT_TELEMETRY_INVALID;
++  }
++
++  static const uint32_t decode[32] = {
++      0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 10, 11, 0, 13, 14, 15,
++      0, 0, 2, 3, 0, 5, 6, 7, 0, 0, 8, 1, 0, 4, 12, 0 };
++
++  // 0x19 is the only valid GCR symbol for nibble zero.
++  for (int i = 0; i < 20; i += 5) {
++    uint32_t symbol = (value >> i) & 0x1fu;
++    if (symbol != 0x19 && !decode[symbol]) return DSHOT_TELEMETRY_INVALID;
++  }
++  uint32_t decodedValue = decode[value & 0x1f];
++  decodedValue |= decode[(value >> 5) & 0x1f] << 4;
++  decodedValue |= decode[(value >> 10) & 0x1f] << 8;
++  decodedValue |= decode[(value >> 15) & 0x1f] << 12;
++
++  uint32_t csum = decodedValue;
++  csum = csum ^ (csum >> 8); // xor bytes
++  csum = csum ^ (csum >> 4); // xor nibbles
++
++  if ((csum & 0xf) != 0xf) {
++      return DSHOT_TELEMETRY_INVALID;
++  }
++
++  return decodedValue >> 4;
++}
++
++static uint16_t dshotDecodeTelemetryRPM(uint16_t valueGCR)
++{
++  uint16_t period;
++  uint32_t rpm;
++
++  // eRPM range
++  if (valueGCR > 0x0fff) return DSHOT_RPM_INVALID;
++  if (valueGCR == 0x0fff) {
++    return 0;
++  }
++
++  // Convert value to 16 bit period from the GCR telemetry format (eeem mmmm mmmm)
++  period = (valueGCR & 0x01ff) << ((valueGCR & 0xfe00) >> 9);
++  if (!period) {
++      return DSHOT_RPM_INVALID;
++  }
++
++  // Convert period to rpm
++  rpm = (1000000UL * 60 * 2 / period) / motorNbrOfPoles;
++  return rpm >= DSHOT_RPM_INVALID ? DSHOT_RPM_INVALID : (uint16_t)rpm;
++}
++
++// Cortex-M4 single-core, one interrupt writer per channel. A sample that
++// overlaps a write is discarded to bound execution time.
++bool motorsGetFreshRpm(uint32_t id, uint16_t *rpm, uint32_t *stamp) {
++  if (id >= NBR_OF_MOTORS || !rpm || !stamp) return false;
++  uint32_t a = rpmSequence[id];
++  uint16_t value = motorRPMs[id];
++  uint32_t time = rpmStampUs[id];
++  uint32_t now = (uint32_t)usecTimestamp();
++  if ((a & 1u) || a != rpmSequence[id] || value == DSHOT_RPM_INVALID ||
++      now - time > 3000u) return false;
++  *rpm = value;
++  *stamp = time;
++  return true;
++}
++
++static uint16_t readRpmAge(uint32_t tick, void *data) {
++  (void)tick;
++  uint16_t rpm;
++  uint32_t time;
++  if (!motorsGetFreshRpm((uint32_t)(uintptr_t)data, &rpm, &time)) return UINT16_MAX;
++  uint32_t age = (uint32_t)usecTimestamp() - time;
++  return age > 3000u ? UINT16_MAX : (uint16_t)age;
++}
++static const logByFunction_t rpmAgeLog[4] = {
++  { .acquireUInt16 = readRpmAge, .data = (void*)0 },
++  { .acquireUInt16 = readRpmAge, .data = (void*)1 },
++  { .acquireUInt16 = readRpmAge, .data = (void*)2 },
++  { .acquireUInt16 = readRpmAge, .data = (void*)3 },
++};
++
++uint16_t motorsGetRPM(uint32_t motorId) {
++  if (motorId >= NBR_OF_MOTORS) {
++    return DSHOT_RPM_INVALID;
++  }
++  return motorRPMs[motorId];
++}
++#endif
++
+ static void motorsPrepareDshot(uint32_t id, uint16_t ratio)
+ {
+   uint16_t dshotBits;
+@@ -402,6 +655,14 @@ static void motorsPrepareDshot(uint32_t id, uint16_t ratio)
+ 
+   ASSERT(id < NBR_OF_MOTORS);
+ 
++  // Stop any ongoing DMA transfer
++  DMA_Cmd(motorMap[id]->DMA_stream, DISABLE);  
++  // If the DMA stream is not disabled yet there is a failure in the DSHOT state machine.
++  while(DMA_GetCmdStatus(motorMap[id]->DMA_stream) != DISABLE)
++  {
++    ASSERT(true);
++  }
++
+   // Scale 16 -> 11 bits
+   dshotRatio = (ratio >> 5);
+   // Remove command area of DSHOT
+@@ -418,10 +679,14 @@ static void motorsPrepareDshot(uint32_t id, uint16_t ratio)
+ 
+   for (int i = 0; i < 3; i++)
+   {
+-        cs ^=  csData; // xor data by nibbles
+-        csData >>= 4;
++    cs ^=  csData; // xor data by nibbles
++    csData >>= 4;
+   }
+ 
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++    cs = ~cs;
++#endif
++
+   cs &= 0xf;
+   dshotBits = (dshotBits << 4) | cs;
+ 
+@@ -432,11 +697,6 @@ static void motorsPrepareDshot(uint32_t id, uint16_t ratio)
+   }
+   dshotDmaBuffer[id][16] = 0; // Set to 0 gives low output afterwards
+ 
+-  // Wait for DMA to be free. Can happen at startup but doesn't seem to wait afterwards.
+-  while(DMA_GetCmdStatus(motorMap[id]->DMA_stream) != DISABLE)
+-  {
+-    dmaWait++;
+-  }
+ }
+ 
+ /**
+@@ -447,29 +707,44 @@ static void motorsPrepareDshot(uint32_t id, uint16_t ratio)
+ void motorsBurstDshot()
+ {
+ 
+-    motorMap[0]->DMA_stream->NDTR = DSHOT_DMA_BUFFER_SIZE;
+-    motorMap[1]->DMA_stream->NDTR = DSHOT_DMA_BUFFER_SIZE;
+-    /* Enable TIM DMA Requests M1*/
+-    TIM_DMACmd(motorMap[0]->tim, motorMap[0]->TIM_DMASource, ENABLE);
+-    DMA_ITConfig(motorMap[0]->DMA_stream, DMA_IT_TC, ENABLE);
+-    DMA_ITConfig(motorMap[1]->DMA_stream, DMA_IT_TC, ENABLE);
+-    /* Enable DMA TIM Stream */
+-    DMA_Cmd(motorMap[0]->DMA_stream, ENABLE);
+-
+-    motorMap[2]->DMA_stream->NDTR = DSHOT_DMA_BUFFER_SIZE;
+-    /* Enable TIM DMA Requests M3*/
+-    TIM_DMACmd(motorMap[2]->tim, motorMap[2]->TIM_DMASource, ENABLE);
+-    DMA_ITConfig(motorMap[2]->DMA_stream, DMA_IT_TC, ENABLE);
+-    /* Enable DMA TIM Stream */
+-    DMA_Cmd(motorMap[2]->DMA_stream, ENABLE);
+-
+-    motorMap[3]->DMA_stream->NDTR = DSHOT_DMA_BUFFER_SIZE;
+-    /* Enable TIM DMA Requests M4*/
+-    TIM_DMACmd(motorMap[3]->tim, motorMap[3]->TIM_DMASource, ENABLE);
+-    DMA_ITConfig(motorMap[3]->DMA_stream, DMA_IT_TC, ENABLE);
+-    /* Enable DMA TIM Stream */
+-    DMA_Cmd(motorMap[3]->DMA_stream, ENABLE);
++  // Reset state
++  dshotState[0] = DSHOT_STATE_OUTPUT;
++  dshotState[1] = DSHOT_STATE_OUTPUT;
++  dshotState[2] = DSHOT_STATE_OUTPUT;
++  dshotState[3] = DSHOT_STATE_OUTPUT;
++
++  // Configure timer and DMA for all motors first.
++  motorsDshotOutputSetup(0);
++  motorsDshotOutputSetup(1);
++  motorsDshotOutputSetup(2);
++  motorsDshotOutputSetup(3);
++
++
++  DMA_ClearITPendingBit(motorMap[0]->DMA_stream, motorMap[0]->DMA_ITFlag_TC);
++  /* Enable TIM DMA Requests M1*/
++  TIM_DMACmd(motorMap[0]->tim, motorMap[0]->TIM_DMASource, ENABLE);
++  DMA_ITConfig(motorMap[0]->DMA_stream, DMA_IT_TC, ENABLE);
++
++  // TIM DMA Request and DMA stream for M2 will be started delayed
++  DMA_ClearITPendingBit(motorMap[1]->DMA_stream, motorMap[1]->DMA_ITFlag_TC);
++  DMA_ITConfig(motorMap[1]->DMA_stream, DMA_IT_TC, ENABLE);
++
++  DMA_ClearITPendingBit(motorMap[2]->DMA_stream, motorMap[2]->DMA_ITFlag_TC);
++  /* Enable TIM DMA Requests M3*/
++  TIM_DMACmd(motorMap[2]->tim, motorMap[2]->TIM_DMASource, ENABLE);
++  DMA_ITConfig(motorMap[2]->DMA_stream, DMA_IT_TC, ENABLE);
++
++  DMA_ClearITPendingBit(motorMap[3]->DMA_stream, motorMap[3]->DMA_ITFlag_TC);
++  /* Enable TIM DMA Requests M4*/
++  TIM_DMACmd(motorMap[3]->tim, motorMap[3]->TIM_DMASource, ENABLE);
++  DMA_ITConfig(motorMap[3]->DMA_stream, DMA_IT_TC, ENABLE);
++
++  /* Enable DMA TIM Stream at once*/
++  DMA_Cmd(motorMap[0]->DMA_stream, ENABLE);
++  DMA_Cmd(motorMap[2]->DMA_stream, ENABLE);
++  DMA_Cmd(motorMap[3]->DMA_stream, ENABLE);
+ }
++
+ #endif
+ 
+ // Ithrust is thrust mapped for 65536 <==> max thrust
+@@ -507,6 +782,9 @@ void motorsSetRatio(uint32_t id, uint16_t ithrust)
+       }
+     }
+ 
++#ifdef CACHE_BENCH_MOTOR_INHIBIT
++    ratio = 0; // After every override; DSHOT throttle is always zero.
++#endif
+     motor_ratios[id] = ratio;
+ 
+     if (motorMap[id]->drvType == BRUSHLESS)
+@@ -606,6 +884,9 @@ uint16_t motorsGetRatio(uint32_t id)
+ 
+ void motorsBeep(int id, bool enable, uint16_t frequency, uint16_t ratio)
+ {
++#ifdef CACHE_BENCH_MOTOR_INHIBIT
++  return;
++#endif
+   TIM_TimeBaseInitTypeDef  TIM_TimeBaseStructure;
+ 
+   ASSERT(id < NBR_OF_MOTORS);
+@@ -682,33 +963,114 @@ const MotorHealthTestDef* motorsGetHealthTestSettings(uint32_t id)
+ }
+ 
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
++static void motorsDshotTransferEnded(int id)
++{
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  if (dshotState[id] == DSHOT_STATE_INPUT) {
++    uint32_t gcrEdges = DSHOT_TELEMETRY_MAX_GCR_EDGES - motorMap[id]->DMA_stream->NDTR;
++    dshotTelemetryPackets[id] = dshotDecodeTelemetryPacket(dshotDmaInputBuffer[id], gcrEdges);
++    uint16_t rpm = dshotDecodeTelemetryRPM(dshotTelemetryPackets[id]);
++    rpmSequence[id]++;
++    motorRPMs[id] = rpm;
++    rpmStampUs[id] = rpmWindowUs[id];
++    rpmSequence[id]++;
++  }
++#endif
++  dshotState[id] = DSHOT_STATE_IDLE;
++}
++
+ void __attribute__((used)) DMA1_Stream1_IRQHandler(void)  // M4
+ {
+   TIM_DMACmd(TIM2, TIM_DMA_CC3, DISABLE);
+-  DMA_ClearITPendingBit(DMA1_Stream1, DMA_IT_TCIF1);
+   DMA_ITConfig(DMA1_Stream1, DMA_IT_TC, DISABLE);
++  DMA_Cmd(DMA1_Stream1, DISABLE);
++  DMA_ClearITPendingBit(DMA1_Stream1, DMA_IT_TCIF1);
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  if (dshotState[3] == DSHOT_STATE_OUTPUT) {
++    motorsDshotInputSetup(3);
++  } else {
++    motorsDshotTransferEnded(3);
++  }
++#else
++  motorsDshotTransferEnded(3);
++#endif
+ }
++
+ void __attribute__((used)) DMA1_Stream5_IRQHandler(void)  // M3
+ {
+   TIM_DMACmd(TIM2, TIM_DMA_CC1, DISABLE);
+-  DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
+   DMA_ITConfig(DMA1_Stream5, DMA_IT_TC, DISABLE);
++  DMA_Cmd(DMA1_Stream5, DISABLE);
++  DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  if (dshotState[2] == DSHOT_STATE_OUTPUT) {
++    motorsDshotInputSetup(2);
++  } else {
++    motorsDshotTransferEnded(2);
++  }
++#else
++  motorsDshotTransferEnded(2);
++#endif
+ }
++
+ void __attribute__((used)) DMA1_Stream6_IRQHandler(void) // M1
+ {
+   TIM_DMACmd(TIM2, TIM_DMA_CC2, DISABLE);
+-  DMA_ClearITPendingBit(DMA1_Stream6, DMA_IT_TCIF6);
+   DMA_ITConfig(DMA1_Stream6, DMA_IT_TC, DISABLE);
+-  /* Enable TIM DMA Requests M2*/
++  DMA_Cmd(DMA1_Stream6, DISABLE);
++  DMA_ClearITPendingBit(DMA1_Stream6, DMA_IT_TCIF6);
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  if (dshotState[0] == DSHOT_STATE_OUTPUT) {
++    motorsDshotInputSetup(0);
++  } else {
++    motorsDshotTransferEnded(0);
++  }
++#else
++  motorsDshotTransferEnded(0);
++  /* Special case: Enable TIM DMA Requests M2 and stream*/
+   TIM_DMACmd(motorMap[1]->tim, motorMap[1]->TIM_DMASource, ENABLE);
+-  /* Enable DMA TIM Stream */
+   DMA_Cmd(motorMap[1]->DMA_stream, ENABLE);
++#endif
+ }
++// The problematic DMA channel due to request sharing with M4
+ void __attribute__((used)) DMA1_Stream7_IRQHandler(void)  // M2
+ {
+   TIM_DMACmd(TIM2, TIM_DMA_CC4, DISABLE);
+-  DMA_ClearITPendingBit(DMA1_Stream7, DMA_IT_TCIF7);
+   DMA_ITConfig(DMA1_Stream7, DMA_IT_TC, DISABLE);
++  DMA_Cmd(DMA1_Stream7, DISABLE);
++  DMA_ClearITPendingBit(DMA1_Stream7, DMA_IT_TCIF7);
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  if (dshotState[1] == DSHOT_STATE_OUTPUT) {
++    motorsDshotInputSetup(1);
++  } else {
++    motorsDshotTransferEnded(1);
++  }
++#else
++  motorsDshotTransferEnded(1);
++#endif
++}
++
++// Used to start M2 and timeout terminate receiving for M1, M3 and M4.
++void __attribute__((used)) TIM2_IRQHandler(void)
++{
++  TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
++  TIM_ITConfig(motorMap[1]->tim, TIM_IT_Update, DISABLE);
++
++  // Stop any ongoing input DMA transfer
++  DMA_Cmd(motorMap[0]->DMA_stream, DISABLE);  
++  DMA_Cmd(motorMap[2]->DMA_stream, DISABLE);  
++  DMA_Cmd(motorMap[3]->DMA_stream, DISABLE);  
++
++  motorsDshotOutputSetup(1);
++  /* Enable special case TIM DMA Requests M2*/
++  TIM_DMACmd(motorMap[1]->tim, motorMap[1]->TIM_DMASource, ENABLE);
++  DMA_ITConfig(motorMap[1]->DMA_stream, DMA_IT_TC, ENABLE);
++  /* Enable DMA TIM Stream */
++  DMA_Cmd(motorMap[1]->DMA_stream, ENABLE);
+ }
+ #endif
+ 
+@@ -746,7 +1108,6 @@ PARAM_ADD_CORE(PARAM_UINT16, m4, &motorPowerSet[3])
+ 
+ PARAM_GROUP_STOP(motorPowerSet)
+ 
+-
+ /**
+  * Motor output related log variables.
+  */
+@@ -767,4 +1128,28 @@ LOG_ADD_CORE(LOG_UINT16, m3, &motor_ratios[MOTOR_M3])
+  * @brief Motor power (PWM value) for M4 [0 - UINT16_MAX]
+  */
+ LOG_ADD_CORE(LOG_UINT16, m4, &motor_ratios[MOTOR_M4])
+-LOG_GROUP_STOP(motor)
+\ No newline at end of file
++
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++/**
++ * @brief Motor RPM telemetry for M1. UINT16_MAX is invalid or no value.
++ */
++LOG_ADD(LOG_UINT16, m1_rpm, &motorRPMs[MOTOR_M1])
++/**
++ * @brief Motor RPM telemetry for M2. UINT16_MAX is invalid or no value.
++ */
++LOG_ADD(LOG_UINT16, m2_rpm, &motorRPMs[MOTOR_M2])
++/**
++ * @brief Motor RPM telemetry for M3. UINT16_MAX is invalid or no value.
++ */
++LOG_ADD(LOG_UINT16, m3_rpm, &motorRPMs[MOTOR_M3])
++/**
++ * @brief Motor RPM telemetry for M4. UINT16_MAX is invalid or no value.
++ */
++LOG_ADD(LOG_UINT16, m4_rpm, &motorRPMs[MOTOR_M4])
++LOG_ADD_BY_FUNCTION(LOG_UINT16, rpmAge1, &rpmAgeLog[0])
++LOG_ADD_BY_FUNCTION(LOG_UINT16, rpmAge2, &rpmAgeLog[1])
++LOG_ADD_BY_FUNCTION(LOG_UINT16, rpmAge3, &rpmAgeLog[2])
++LOG_ADD_BY_FUNCTION(LOG_UINT16, rpmAge4, &rpmAgeLog[3])
++#endif
++
++LOG_GROUP_STOP(motor)
+diff --git a/src/drivers/src/motors_def.c b/src/drivers/src/motors_def.c
+index 4e0b1d0e..552ea8b1 100644
+--- a/src/drivers/src/motors_def.c
++++ b/src/drivers/src/motors_def.c
+@@ -241,6 +241,7 @@ static const MotorPerifDef MOTORS_PA1_TIM2_CH2_BRUSHLESS_PP =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel   = TIM_Channel_2,
+     .setCompare    = TIM_SetCompare2,
+     .getCompare    = TIM_GetCapture2,
+     .ocInit        = TIM_OC2Init,
+@@ -250,6 +251,7 @@ static const MotorPerifDef MOTORS_PA1_TIM2_CH2_BRUSHLESS_PP =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR2,
+     .TIM_DMASource = TIM_DMA_CC2,
+     .DMA_IRQChannel = DMA1_Stream6_IRQn,
++    .DMA_ITFlag_TC = DMA_FLAG_TCIF6,
+ };
+ 
+ // Bolt M2, PB11, TIM2_CH4, Brushless config
+@@ -271,6 +273,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_PP =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel   = TIM_Channel_4,
+     .setCompare    = TIM_SetCompare4,
+     .getCompare    = TIM_GetCapture4,
+     .ocInit        = TIM_OC4Init,
+@@ -280,7 +283,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_PP =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR4,
+     .TIM_DMASource = TIM_DMA_CC4,
+     .DMA_IRQChannel = DMA1_Stream7_IRQn,
+-
++    .DMA_ITFlag_TC = DMA_FLAG_TCIF7,
+ };
+ 
+ // Bolt M3, PA15, TIM2_CH1, Brushless config
+@@ -302,6 +305,7 @@ static const MotorPerifDef MOTORS_PA15_TIM2_CH1_BRUSHLESS_PP =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel   = TIM_Channel_1,
+     .setCompare    = TIM_SetCompare1,
+     .getCompare    = TIM_GetCapture1,
+     .ocInit        = TIM_OC1Init,
+@@ -311,6 +315,7 @@ static const MotorPerifDef MOTORS_PA15_TIM2_CH1_BRUSHLESS_PP =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR1,
+     .TIM_DMASource = TIM_DMA_CC1,
+     .DMA_IRQChannel = DMA1_Stream5_IRQn,
++    .DMA_ITFlag_TC = DMA_FLAG_TCIF5,
+ };
+ 
+ // Bolt M4, PB9, TIM4_CH4, Brushless config
+@@ -357,6 +362,7 @@ static const MotorPerifDef MOTORS_PB10_TIM2_CH3_BRUSHLESS_PP =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel    = TIM_Channel_3,
+     .setCompare    = TIM_SetCompare3,
+     .getCompare    = TIM_GetCapture3,
+     .ocInit        = TIM_OC3Init,
+@@ -366,6 +372,7 @@ static const MotorPerifDef MOTORS_PB10_TIM2_CH3_BRUSHLESS_PP =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR3,
+     .TIM_DMASource = TIM_DMA_CC3,
+     .DMA_IRQChannel = DMA1_Stream1_IRQn,
++    .DMA_ITFlag_TC = DMA_FLAG_TCIF1,
+ };
+ 
+ // CF21-BL M1, PA1, TIM2_CH2, Brushless config including DSHOT
+@@ -385,6 +392,7 @@ static const MotorPerifDef MOTORS_PA1_TIM2_CH2_BRUSHLESS_OD =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel    = TIM_Channel_2,
+     .setCompare    = TIM_SetCompare2,
+     .getCompare    = TIM_GetCapture2,
+     .ocInit        = TIM_OC2Init,
+@@ -394,6 +402,7 @@ static const MotorPerifDef MOTORS_PA1_TIM2_CH2_BRUSHLESS_OD =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR2,
+     .TIM_DMASource = TIM_DMA_CC2,
+     .DMA_IRQChannel = DMA1_Stream6_IRQn,
++    .DMA_ITFlag_TC  = DMA_FLAG_TCIF6,
+ };
+ 
+ // CF21-BL M2, PB11, TIM2_CH4, Brushless config including DSHOT
+@@ -413,6 +422,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_OD =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel    = TIM_Channel_4,
+     .setCompare    = TIM_SetCompare4,
+     .getCompare    = TIM_GetCapture4,
+     .ocInit        = TIM_OC4Init,
+@@ -422,6 +432,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_OD =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR4,
+     .TIM_DMASource = TIM_DMA_CC4,
+     .DMA_IRQChannel = DMA1_Stream7_IRQn,
++    .DMA_ITFlag_TC  = DMA_FLAG_TCIF7,
+ };
+ 
+ // CF21-BL M3, PA15, TIM2_CH1, Brushless config including DSHOT
+@@ -441,6 +452,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_OD =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel    = TIM_Channel_1,
+     .setCompare    = TIM_SetCompare1,
+     .getCompare    = TIM_GetCapture1,
+     .ocInit        = TIM_OC1Init,
+@@ -450,6 +462,7 @@ static const MotorPerifDef MOTORS_PB11_TIM2_CH4_BRUSHLESS_OD =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR1,
+     .TIM_DMASource = TIM_DMA_CC1,
+     .DMA_IRQChannel = DMA1_Stream5_IRQn,
++    .DMA_ITFlag_TC  = DMA_FLAG_TCIF5,
+ };
+ 
+ 
+@@ -470,6 +483,7 @@ static const MotorPerifDef MOTORS_PB10_TIM2_CH3_BRUSHLESS_OD =
+     .timDbgStop    = DBGMCU_TIM2_STOP,
+     .timPeriod     = MOTORS_BL_PWM_PERIOD,
+     .timPrescaler  = MOTORS_BL_PWM_PRESCALE,
++    .timChannel    = TIM_Channel_3,
+     .setCompare    = TIM_SetCompare3,
+     .getCompare    = TIM_GetCapture3,
+     .ocInit        = TIM_OC3Init,
+@@ -479,6 +493,7 @@ static const MotorPerifDef MOTORS_PB10_TIM2_CH3_BRUSHLESS_OD =
+     .DMA_PerifAddr = (uint32_t)&TIM2->CCR3,
+     .TIM_DMASource = TIM_DMA_CC3,
+     .DMA_IRQChannel = DMA1_Stream1_IRQn,
++    .DMA_ITFlag_TC  = DMA_FLAG_TCIF1,
+ };
+ 
+ 
+diff --git a/src/drivers/src/uart_syslink.c b/src/drivers/src/uart_syslink.c
+index bbc05518..a778ca57 100644
+--- a/src/drivers/src/uart_syslink.c
++++ b/src/drivers/src/uart_syslink.c
+@@ -61,7 +61,7 @@ static StaticSemaphore_t waitUntilSendDoneBuffer;
+ static xSemaphoreHandle uartBusy;
+ static StaticSemaphore_t uartBusyBuffer;
+ static xQueueHandle syslinkPacketDelivery;
+-STATIC_MEM_QUEUE_ALLOC(syslinkPacketDelivery, 8, sizeof(SyslinkPacket));
++STATIC_MEM_QUEUE_ALLOC(syslinkPacketDelivery, 32, sizeof(SyslinkPacket));
+ static bool syslinkPacketDeliveryReadyToReceive = false;
+ 
+ #ifdef CONFIG_SYSLINK_RX_DMA
+diff --git a/src/hal/src/radiolink.c b/src/hal/src/radiolink.c
+index a21bf8a8..eceb8550 100644
+--- a/src/hal/src/radiolink.c
++++ b/src/hal/src/radiolink.c
+@@ -46,7 +46,7 @@
+ #include "cfassert.h"
+ 
+ #define RADIOLINK_TX_QUEUE_SIZE (1)
+-#define RADIOLINK_CRTP_QUEUE_SIZE (5)
++#define RADIOLINK_CRTP_QUEUE_SIZE (32)
+ #define RADIO_ACTIVITY_TIMEOUT_MS (1000)
+ 
+ #define RADIOLINK_P2P_QUEUE_SIZE (5)
+diff --git a/src/modules/src/Kconfig b/src/modules/src/Kconfig
+index fcf0cc69..40fbc546 100644
+--- a/src/modules/src/Kconfig
++++ b/src/modules/src/Kconfig
+@@ -158,6 +158,21 @@ config MOTORS_DSHOT_PWM_600KHZ
+ 
+ endchoice
+ 
++config MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  bool "Enable bi-directional DSHOT (RPM measurements)"
++  depends on MOTORS_ESC_PROTOCOL_DSHOT
++  default y
++    help
++        This requires 300 kHz DHOT PWM to work with Bluejay ESC FW.
++        
++config MOTORS_NBR_OF_POLES
++  int "Number of poles on the brushless motors"
++  depends on MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
++  range 2 24
++  default 12
++    help
++        This is used for RPM calculation and requires bi-directional DSHOT.
++
+ config MOTORS_REQUIRE_ARMING
+     bool "Require arming to be able to start motors and take off"
+     default n
+diff --git a/src/modules/src/crtpservice.c b/src/modules/src/crtpservice.c
+index d864f232..70e9b5cb 100644
+--- a/src/modules/src/crtpservice.c
++++ b/src/modules/src/crtpservice.c
+@@ -35,6 +35,7 @@
+ #include "crtpservice.h"
+ #include "static_mem.h"
+ #include "param.h"
++#include "log.h"
+ 
+ 
+ typedef enum {
+@@ -48,6 +49,7 @@ static bool isInit=false;
+ static uint16_t echoDelay=0;
+ STATIC_MEM_TASK_ALLOC_STACK_NO_DMA_CCM_SAFE(crtpSrvTask, CRTP_SRV_TASK_STACKSIZE);
+ 
++static uint8_t linkTaskPriority;
+ static void crtpSrvTask(void*);
+ 
+ void crtpserviceInit(void)
+@@ -70,6 +72,7 @@ static void crtpSrvTask(void* prm)
+ {
+   static CRTPPacket p;
+ 
++  linkTaskPriority = (uint8_t)uxTaskPriorityGet(NULL);
+   crtpInitTaskQueue(CRTP_PORT_LINK);
+ 
+   while(1) {
+@@ -101,3 +104,7 @@ static void crtpSrvTask(void* prm)
+ PARAM_GROUP_START(crtpsrv)
+ PARAM_ADD(PARAM_UINT16, echoDelay, &echoDelay)
+ PARAM_GROUP_STOP(crtpsrv)
++
++LOG_GROUP_START(crtpsrv)
++LOG_ADD(LOG_UINT8, prio, &linkTaskPriority)
++LOG_GROUP_STOP(crtpsrv)
+diff --git a/src/modules/src/estimator/estimator_kalman.c b/src/modules/src/estimator/estimator_kalman.c
+index 28b0fc9f..a9ee5a66 100644
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -279,6 +279,9 @@ static void kalmanTask(void* parameters) {
+      */
+     xSemaphoreTake(dataMutex, portMAX_DELAY);
+     kalmanCoreExternalizeState(&coreData, &taskEstimatorState, &accLatest);
++#ifdef FLIP_MPC_APP
++    taskEstimatorState.attitude.timestamp = coreData.lastPredictionMs;
++#endif
+     xSemaphoreGive(dataMutex);
+ 
+     STATS_CNT_RATE_EVENT(&updateCounter);
+diff --git a/src/modules/src/stabilizer.c b/src/modules/src/stabilizer.c
+index 5541c456..a1ecd8bf 100644
+--- a/src/modules/src/stabilizer.c
++++ b/src/modules/src/stabilizer.c
+@@ -305,12 +305,13 @@ static void stabilizerTask(void* param)
+   // Initialize stabilizerStep to something else than 0
+   stabilizerStep = 1;
+ 
+-  systemWaitStart();
+   DEBUG_PRINT("Starting stabilizer loop\n");
+   rateSupervisorInit(&rateSupervisorContext, xTaskGetTickCount(), M2T(1000), 997, 1003, 1);
+   xRateSupervisorSemaphore = xSemaphoreCreateBinary();
+   STATIC_MEM_TASK_CREATE(rateSupervisorTask, rateSupervisorTask, RATE_SUPERVISOR_TASK_NAME, NULL, RATE_SUPERVISOR_TASK_PRI);
+ 
++  motorsResetESCs();
++
+   while(1) {
+     // The sensor should unlock at 1kHz
+     sensorsWaitDataReady();
+@@ -352,6 +353,9 @@ static void stabilizerTask(void* param)
+       // The supervisor will already set thrust to 0 in the setpoint if needed, but to be extra sure prevent motors from running.
+       if (areMotorsAllowedToRun) {
+         controlMotors(&control);
++#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
++        motorsBurstDshot();
++#endif
+       } else {
+         motorsStop();
+       }
+@@ -374,10 +378,6 @@ static void stabilizerTask(void* param)
+     }
+ 
+     xSemaphoreGive(xRateSupervisorSemaphore);
+-
+-#ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+-    motorsBurstDshot();
+-#endif
+   }
+ }
+ 
+diff --git a/src/utils/src/pid.c b/src/utils/src/pid.c
+index 3f30d937..3a2c5990 100644
+--- a/src/utils/src/pid.c
++++ b/src/utils/src/pid.c
+@@ -105,7 +105,13 @@ float pidUpdate(PidObject* pid, const float measured, const bool isYawAngle)
+   pid->outD = pid->kd * pid->deriv;
+   output += pid->outD;
+ 
+-  pid->integ += pid->error * pid->dt;
++#ifdef FLIP_MPC_APP
++  extern bool tiltPidShadow;
++  if (!tiltPidShadow)
++#endif
++  {
++    pid->integ += pid->error * pid->dt;
++  }
+ 
+   // Constrain the integral (unless the iLimit is zero)
+   if(pid->iLimit != 0)
