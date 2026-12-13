@@ -3,3 +3,8 @@ build/
 *.tmp
 *.o
 *:Zone.Identifier
+
+# Local adaptive dynamics checks
+__pycache__/
+apps/flip_mpc/build-*/
+experiments/mass_replay/simulation/mass_benchmark
