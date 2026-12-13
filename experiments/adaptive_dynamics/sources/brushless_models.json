@@ -1,0 +1,233 @@
+{
+  "convention": {
+    "motor_order": [
+      "front_right",
+      "rear_right",
+      "rear_left",
+      "front_left"
+    ],
+    "mixer_roll_pitch_yaw": [
+      [
+        -1,
+        -1,
+        1,
+        1
+      ],
+      [
+        -1,
+        1,
+        1,
+        -1
+      ],
+      [
+        -1,
+        1,
+        -1,
+        1
+      ]
+    ],
+    "coefficient_order": "ascending power",
+    "gravity_m_s2": 9.81
+  },
+  "crazyflow_cf21B_500": {
+    "src": [
+      "cf_params",
+      "cf_dynamics",
+      "cf_xml"
+    ],
+    "mass_kg": 0.0434,
+    "J_kg_m2": [
+      0.000025,
+      0.000028,
+      0.000049
+    ],
+    "lever_m": 0.035355,
+    "rotor_J_kg_m2": 3.893e-8,
+    "thrust_range_N": [
+      0.02136263065537499,
+      0.2
+    ],
+    "input": "commanded mechanical rpm",
+    "x": "measured mechanical rpm",
+    "F_N": [
+      0,
+      -3.133427287299859e-7,
+      4.407354891648379e-10
+    ],
+    "yaw_Nm": [
+      0,
+      1.65886356219615e-9,
+      2.4693477924534137e-12
+    ],
+    "rise_ab": [
+      13.996001897562685,
+      0.00011093207920685363
+    ],
+    "fall_ab": [
+      5.933168530682111,
+      0.00031951312393561264
+    ],
+    "body_drag_N_s_m": [
+      -0.021643637770852733,
+      -0.021643637770852733,
+      -0.02477138502714662
+    ],
+    "auxiliary_xml": {
+      "J_kg_m2": [
+        0.000023951,
+        0.000023951,
+        0.000032347
+      ],
+      "estimator_Vmotor_to_rpm": [
+        2938.3995608848436,
+        6001.834195381014
+      ]
+    }
+  },
+  "brushjax": {
+    "src": [
+      "brush_paper",
+      "brush_dynamics",
+      "brush_settings",
+      "brush_xml"
+    ],
+    "paper_guarded": {
+      "mass_kg": 0.044,
+      "J_kg_m2": [
+        0.000033,
+        0.000036,
+        0.000059
+      ],
+      "lever_m": 0.03535
+    },
+    "paper_unguarded": {
+      "mass_kg": 0.04,
+      "J_kg_m2": [
+        0.000018,
+        0.000024,
+        0.00003
+      ],
+      "lever_m": 0.03535
+    },
+    "code_default": {
+      "mass_kg": 0.0445,
+      "J_kg_m2": [
+        0.000033,
+        0.000036,
+        0.0000719
+      ],
+      "lever_m": 0.0353,
+      "control_dt_s": 0.004,
+      "substep_s": 0.0001,
+      "action_delay_steps": 2
+    },
+    "input": "normalized throttle",
+    "x": "rotor_rad_s / 2900",
+    "F_N": [
+      0,
+      -0.0433191,
+      0.56176458,
+      -0.23009526
+    ],
+    "yaw_Nm": [
+      0,
+      0.0002896,
+      0.00087032,
+      -0.0003396
+    ],
+    "motor_tau_s": 0.05,
+    "motor_gain_rad_s": 2900,
+    "rotor_J_kg_m2": 5e-8
+  },
+  "busetto": {
+    "src": [
+      "busetto_paper",
+      "busetto_model",
+      "busetto_test",
+      "busetto_data"
+    ],
+    "paper": {
+      "mass_kg": 0.045,
+      "J_kg_m2": [
+        0.000023951,
+        0.000023951,
+        0.000032347
+      ],
+      "lever_m": 0.03535
+    },
+    "code": {
+      "mass_kg": 0.045,
+      "J_kg_m2": [
+        0.000023951,
+        0.000023951,
+        0.0000032347
+      ],
+      "lever_m": 0.0353,
+      "yaw_sign": [
+        1,
+        -1,
+        1,
+        -1
+      ],
+      "angular_acceleration_multiplier": 0
+    },
+    "x": "measured mechanical rad/s",
+    "F_N": [
+      0,
+      0,
+      3.72e-8
+    ],
+    "yaw_Nm": [
+      0,
+      0,
+      7.74e-12
+    ],
+    "dt_s": 0.01
+  },
+  "references": {
+    "cf_params": {
+      "url": "https://raw.githubusercontent.com/learnsyslab/crazyflow/e9d5f32243830e0c4d779fca11ee0e3051765486/crazyflow/dynamics/first_principles/params.toml",
+      "sha256": "a0c223122529424c353c5820d64ee68e81156b75f137a9439a39d0c109926c7a"
+    },
+    "cf_dynamics": {
+      "url": "https://raw.githubusercontent.com/learnsyslab/crazyflow/e9d5f32243830e0c4d779fca11ee0e3051765486/crazyflow/dynamics/first_principles/dynamics.py",
+      "sha256": "b5065a14a655af3ce7a619cdc84d7e8e2513bb98f307b630aab69952d0403a93"
+    },
+    "cf_xml": {
+      "url": "https://raw.githubusercontent.com/learnsyslab/crazyflow/e9d5f32243830e0c4d779fca11ee0e3051765486/crazyflow/drones/cf21B_500.xml",
+      "sha256": "d69e27f71b3c3320cda8a2d576abeef338a0e9acfb6a651b72392eaa5c7409f7"
+    },
+    "brush_dynamics": {
+      "url": "https://raw.githubusercontent.com/Data-Science-in-Mechanical-Engineering/CrazyflieBrushJAX/5e449f116b03218e803e728f2a9d8f68f60b05fe/environment/quadcopter.py",
+      "sha256": "a241a5dcc74f9dee71e5918b10cb153a4fe92f86ec13bf331cf2c70b3746aeb8"
+    },
+    "brush_settings": {
+      "url": "https://raw.githubusercontent.com/Data-Science-in-Mechanical-Engineering/CrazyflieBrushJAX/5e449f116b03218e803e728f2a9d8f68f60b05fe/parameters/system/quadcopter.yaml",
+      "sha256": "b4ce04b037d4fa30e5856509b21f2d924598be6f22e89db0e01b98cf82147f27"
+    },
+    "brush_xml": {
+      "url": "https://raw.githubusercontent.com/Data-Science-in-Mechanical-Engineering/CrazyflieBrushJAX/5e449f116b03218e803e728f2a9d8f68f60b05fe/environment/quadcopter.xml.jinja",
+      "sha256": "ed1bcf71e5753eea80c6ac3ecdbbfa20809197c4ec6eac71646253326c425baa"
+    },
+    "busetto_model": {
+      "url": "https://raw.githubusercontent.com/idsia-robotics/nanodrone-sysid-benchmark/2d921b57d166fe2debe08a5d39bd07297c5abc39/models/models.py",
+      "sha256": "c8b62bb738fed6a17ce74f21e02adf245610bb280e03e9496a7a56167b132c62"
+    },
+    "busetto_test": {
+      "url": "https://raw.githubusercontent.com/idsia-robotics/nanodrone-sysid-benchmark/2d921b57d166fe2debe08a5d39bd07297c5abc39/test/test_physics.py",
+      "sha256": "75ffe4e3082d8797a813b3eb35c8c7d38d092f772b440789b11dd9dc48d3768c"
+    },
+    "busetto_data": {
+      "url": "https://raw.githubusercontent.com/idsia-robotics/nanodrone-sysid-benchmark/2d921b57d166fe2debe08a5d39bd07297c5abc39/dataset/dataset.py",
+      "sha256": "2c853d683d7dcb0471cef4263402903a695746a3e6ce0c8f7726abf2a73e2c24"
+    },
+    "brush_paper": {
+      "url": "https://arxiv.org/pdf/2603.05944",
+      "sha256": "fa0bb08449c6876ece808a2b1130b4a1bd5a6f97de145eba0c92e04466b25af6"
+    },
+    "busetto_paper": {
+      "url": "https://arxiv.org/pdf/2512.14450",
+      "sha256": "c74e49c75500bd7ac31a20b86c7ce7bb6b572305eb720de54e6fe649543a5d5c"
+    }
+  }
+}

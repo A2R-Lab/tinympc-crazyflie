@@ -1,0 +1,4 @@
+__pycache__/
+data/
+results/*.npz
+results/r29_checks.json
