@@ -6,6 +6,7 @@ For the official Crazyflie integration, see [TinyMPC/tinympc-crazyflie](https://
 
 ## Research branches
 
+- [Adaptive dynamics](ADAPTIVE_DYNAMICS.md) adds online system identification, time-varying MPC, fast Riccati cache updates and offline tests.
 - `main` contains the [TinyMPC Eigen controller](apps/controller_tinympc_eigen/) used as the research baseline.
 - [`research/eigen-task-psd`](https://github.com/A2R-Lab/tinympc-crazyflie/tree/research/eigen-task-psd) contains the task-based controller and PSD obstacle-avoidance experiments.
 
