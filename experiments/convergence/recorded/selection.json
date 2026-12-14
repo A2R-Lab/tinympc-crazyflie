@@ -1,0 +1,9 @@
+{
+  "fixed_baseline": "fixed_rho40",
+  "rho": 40.0,
+  "selection_rule": "training failures first, then mean iterations",
+  "alpha": 1.8,
+  "metric_rho": 40.0,
+  "anderson_memory": 3,
+  "best_combination_or_ablation": "relax_metric_anderson_shift"
+}

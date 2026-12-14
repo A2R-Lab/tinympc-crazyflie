@@ -1,0 +1,16 @@
+% !TeX root = ../main.tex
+\begin{table*}[!t]\centering\tighttable
+\caption{Selected STM32 results using the flight controller's Taylor cache or precomputed exact factors. S shifts the warm start, R adds over-relaxation, D uses diagonal penalties and A enables Anderson acceleration. Entry, exit and combined errors are means of $10^3 E_t$. Hits count transitions with $E_t\leq 10^{-3}$. Peak time covers all 73 steps and all repeats.}\label{tab:saturation}
+\begin{tabular*}{.99\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}\toprule
+Cache & Method & Iterations & Mean (ms) & Peak (ms) & Entry & Exit & Combined & Hits \\ \midrule
+Taylor & S & 5 & 2.940 & 4.219 & 12.233 & 3.099 & 8.122 & 6/20 \\
+Taylor & S+R & 5 & 2.920 & 4.373 & 11.141 & 6.296 & 8.961 & 0/20 \\
+Taylor & S+R+A & 5 & 3.453 & 5.049 & 10.161 & 2.994 & 6.936 & 6/20 \\
+Taylor & S+R+A & 7 & 4.994 & 6.953 & 9.238 & 2.768 & 6.326 & 6/20 \\
+Taylor & S+R & 14 & 8.238 & 9.544 & 7.279 & 2.356 & \textbf{5.064} & 6/20 \\ \midrule
+Exact & S+R+D & 14 & 8.292 & 9.466 & \textbf{7.061} & 2.108 & 4.832 & 6/20 \\
+Exact & S+R+D+A & 7 & 5.121 & 6.956 & 9.003 & 0.791 & 5.307 & 11/20 \\
+Exact & S+R+D+A & 9 & 6.696 & 8.978 & 8.222 & 0.724 & 4.848 & 10/20 \\
+Exact & S+R+A & 11 & 7.809 & 9.996 & 7.558 & \textbf{0.559} & \textbf{4.408} & 10/20 \\ \bottomrule
+\end{tabular*}
+\end{table*}

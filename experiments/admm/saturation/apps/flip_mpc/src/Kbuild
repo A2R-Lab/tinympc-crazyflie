@@ -1,0 +1,2 @@
+obj-y += bench.o
+ccflags-y += -O3 -fstack-usage

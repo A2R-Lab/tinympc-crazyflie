@@ -1,0 +1,90 @@
+{
+  "filmed_adaptive": {
+    "sha256": "a98860248ae20e37b2699d4c05d05bec905e2ef21212386d5d27332428c91787",
+    "window": {
+      "roll_deg": -25.1234375,
+      "xy_cm": 3.895006403870734,
+      "roll_rmse_deg": 2.879869363852358,
+      "xy_rmse_cm": 2.1639409705191097,
+      "handoff_cm": 37.825751304626465
+    },
+    "full": {
+      "source": "flight-20261212-212355.json",
+      "video_first_motor_command_s": 0.5,
+      "video_bowl_start_s": 5.04,
+      "video_bowl_end_s": 13.04,
+      "video_last_sample_s": 17.505,
+      "roll_rmse_deg": 2.656543189732051,
+      "xy_rmse_cm": 2.0400790955910746,
+      "updates": 16,
+      "solves": 799,
+      "late": 0,
+      "peak_ms": 7.946488095238095,
+      "full_s": 7.79,
+      "peak_tilt": 30.70354652404785
+    }
+  },
+  "excluded_low_voltage": {
+    "source": "flight-20261212-210433.json",
+    "sha256": "cb3fd40b7cb83af9036eee2fe65d2fb7ceab1b16f23a022913c5a1610c843628",
+    "reason": "Power",
+    "solves": 39,
+    "full_control_ms": 282,
+    "last_10_vbat": [
+      3.453125,
+      3.404296875,
+      3.341796875,
+      3.310546875,
+      3.298828125,
+      3.26171875,
+      3.2578125,
+      3.27734375,
+      3.357421875,
+      3.37890625
+    ],
+    "used_in_first_roll_table": false
+  },
+  "filmed_original": {
+    "source": "flight-20261212-220405.json",
+    "sha256": "c2f757f77ec475b9cb4a1f93ec612cb9d5375065f93e34f8ca7dababed601ac2",
+    "window": {
+      "source": "flight-20261212-220405.json",
+      "sha256": "c2f757f77ec475b9cb4a1f93ec612cb9d5375065f93e34f8ca7dababed601ac2",
+      "peak_target_deg": -30.0,
+      "peak_measurement": "onboard sample",
+      "roll_deg": 2.8929717540740967,
+      "xy_cm": 32.02696740627289,
+      "roll_rmse_deg": 15.38743075465295,
+      "xy_rmse_cm": 21.362566555608307
+    },
+    "full": {
+      "source": "flight-20261212-220405.json",
+      "video_first_motor_command_s": 0.5,
+      "video_bowl_start_s": 4.998,
+      "video_bowl_end_s": 6.604,
+      "video_target_s": 6.298,
+      "roll_deg_at_target": 2.8929717540740967,
+      "horizontal_cm_at_target": 32.02696740627289,
+      "video_last_sample_s": 10.821000000000002,
+      "plot_window_s": [
+        0,
+        1.6
+      ],
+      "roll_rmse_deg": 14.275982028969754,
+      "xy_rmse_cm": 20.329601646673137,
+      "updates": 0,
+      "solves": 161,
+      "late": 0,
+      "peak_ms": 4.8601785714285715,
+      "full_s": 1.41,
+      "peak_tilt": 4.881453514099121
+    },
+    "used_in_first_roll_table": true
+  },
+  "video": {
+    "sha256": "c30df36c25469af5cac40ccc7caa0b18dd5a0bb37f298287140ac6108cd9354e",
+    "original_target_s": 8.648,
+    "adaptive_target_s": 20.15,
+    "replay_freeze_s": 15.933333333333334
+  }
+}

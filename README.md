@@ -4,6 +4,10 @@ A²R Lab uses this repository to develop and test experimental TinyMPC controlle
 
 For the official Crazyflie integration, see [TinyMPC/tinympc-crazyflie](https://github.com/TinyMPC/tinympc-crazyflie).
 
+## Adaptive dynamics and ADMM benchmarks
+
+Start with the [project code map](ADAPTIVE_DYNAMICS.md) for the online estimator, TV-MPC and mass-dependent cache. The [convergence study](experiments/convergence/) and [STM32 replay and figure scripts](experiments/admm/) include the data and offline checks used in the report.
+
 ## Research branches
 
 - [Adaptive dynamics](ADAPTIVE_DYNAMICS.md) adds online system identification, time-varying MPC, fast Riccati cache updates and offline tests.

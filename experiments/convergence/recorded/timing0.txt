@@ -1,0 +1,7 @@
+baseline fixed reuse 40.0 1 1 1 0 0 0
+shift fixed shift 40.0 1 1 1 0 0 0
+relax_1.8 fixed reuse 40.0 1.8 1 1 0 0 0
+adaptive_exact exact reuse 40.0 1 1 1 0 0 0
+metric_rho40 fixed reuse 40 1 1 1 0 1 0
+anderson3 fixed reuse 40.0 1 1 1 3 0 0
+relax_metric_anderson_shift fixed shift 40.0 1.8 1 1 3 1 0

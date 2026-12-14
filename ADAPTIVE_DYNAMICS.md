@@ -6,6 +6,9 @@ This branch contains two related implementations. The native C++ library has an 
 
 | Component | Start here |
 | --- | --- |
+| ADMM convergence | [Desktop tuning, solver and measurements](experiments/convergence/) |
+| Embedded acceleration | [STM32 replays and active-set policy](experiments/admm/) |
+| Report figures | [Flight traces, mass replay and plotting code](experiments/admm/figures/) |
 | Mass grid | [Native API and implementation patch](patches/tinympc-cache.patch) |
 | Closed-loop simulation and matched replay | [Mass experiments](experiments/mass_replay). The replay uses an instrumented copy of the setup API to count warm and cold iterations. |
 | Time-varying model and offline Riccati recursion | [Linearization](experiments/adaptive_dynamics/bank28.py) and [factor generation](experiments/adaptive_dynamics/bank29.py) |

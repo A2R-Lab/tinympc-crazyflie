@@ -1,0 +1,176 @@
+{
+  "Adaptive R31.2": {
+    "log": "flight-20261212-194923.json",
+    "sha": "b2c2cb343f6e1097208145282ea8c4d3b6832d40deec16e64698febb6975aeaa",
+    "reason": "Complete",
+    "seconds": 8.0,
+    "cutoff_deg": 35,
+    "peak_tilt_deg": 34.039005279541016,
+    "max_xy_cm": 5.2315860986709595,
+    "updates": 16,
+    "solves": 799,
+    "full_s": 7.79,
+    "late": 0,
+    "rpm_gaps": 3,
+    "wrong": 0,
+    "disarmed": true,
+    "max_motor_pct": 67.02983138780803,
+    "max_motor_step_pct": 4.660102844238281,
+    "max_pose_gap_ms": 20.400000000000418,
+    "rest_v": 4.02734375,
+    "min_bowl_v": 3.60546875,
+    "first": {
+      "samples": 200,
+      "xy_cm": 1.9830933234284076,
+      "z_cm": 1.0511503409591791,
+      "roll_deg": 2.3783098171821733,
+      "pitch_deg": 1.3818579882991588,
+      "yaw_deg": 1.555157165459073,
+      "peak_negative_roll_deg": -28.296875,
+      "peak_positive_roll_deg": 22.65625
+    },
+    "second": {
+      "samples": 200,
+      "xy_cm": 2.274172727644852,
+      "z_cm": 0.6450884971234544,
+      "roll_deg": 3.1455909105717925,
+      "pitch_deg": 1.1394739318224008,
+      "yaw_deg": 1.0471216198626523,
+      "peak_negative_roll_deg": -34.03125,
+      "peak_positive_roll_deg": 26.609375
+    },
+    "total": {
+      "samples": 400,
+      "xy_cm": 2.133602672077202,
+      "z_cm": 0.8720826246461959,
+      "roll_deg": 2.788467299716547,
+      "pitch_deg": 1.2664778602741147,
+      "yaw_deg": 1.3257031145891005,
+      "peak_negative_roll_deg": -34.03125,
+      "peak_positive_roll_deg": 26.609375
+    },
+    "matched_roll": {
+      "Below 20\u00b0": {
+        "ticks": 658,
+        "rmse_-10_ms": 2.8033427065700067,
+        "rmse_0_ms": 2.782334703508213,
+        "rmse_10_ms": 3.0566497118249485
+      },
+      "At least 20\u00b0": {
+        "ticks": 138,
+        "rmse_-10_ms": 2.8771433108772917,
+        "rmse_0_ms": 2.8279602414006004,
+        "rmse_10_ms": 3.014439050614589
+      },
+      "At least 25\u00b0": {
+        "ticks": 58,
+        "rmse_-10_ms": 3.4492428764176206,
+        "rmse_0_ms": 3.422966261419032,
+        "rmse_10_ms": 3.4884913274218934
+      },
+      "At least 20\u00b0 on pass 1": {
+        "ticks": 69,
+        "rmse_-10_ms": 3.256586553998783,
+        "rmse_0_ms": 3.2371270553537905,
+        "rmse_10_ms": 3.4471506055413013
+      },
+      "At least 20\u00b0 on pass 2": {
+        "ticks": 69,
+        "rmse_-10_ms": 2.4393751820837695,
+        "rmse_0_ms": 2.3485584262226857,
+        "rmse_10_ms": 2.508154357781157
+      }
+    },
+    "disarmed_passes": 10,
+    "raw_timer_counts": 7399,
+    "calibrated_ms": 7.4870833333333335,
+    "log_sha256": "3a0f094a80c65e0775fe2224b753eff650821203f944c14a4486d7de496c1aab"
+  },
+  "Fixed R32": {
+    "log": "flight-20261212-200055.json",
+    "sha": "1a016c40ce817a714e24076e370da02be7df1bab83bfaa59d0d68f35bb2b42a3",
+    "reason": "Complete",
+    "seconds": 8.0,
+    "cutoff_deg": 45,
+    "peak_tilt_deg": 25.44108772277832,
+    "max_xy_cm": 4.8475515097379684,
+    "updates": 0,
+    "solves": 799,
+    "full_s": 7.79,
+    "late": 0,
+    "rpm_gaps": 2,
+    "wrong": 0,
+    "disarmed": true,
+    "max_motor_pct": 68.00335698481727,
+    "max_motor_step_pct": 3.518730401992798,
+    "max_pose_gap_ms": 20.400000000000418,
+    "rest_v": 4.1015625,
+    "min_bowl_v": 3.611328125,
+    "first": {
+      "samples": 200,
+      "xy_cm": 2.3256806073452547,
+      "z_cm": 1.3692065498019788,
+      "roll_deg": 2.5501901009156223,
+      "pitch_deg": 1.6332500238517713,
+      "yaw_deg": 1.1502542280344301,
+      "peak_negative_roll_deg": -25.0625,
+      "peak_positive_roll_deg": 23.140625
+    },
+    "second": {
+      "samples": 200,
+      "xy_cm": 1.4961210344423426,
+      "z_cm": 1.1263398108674476,
+      "roll_deg": 2.144937655067331,
+      "pitch_deg": 1.5294899451704007,
+      "yaw_deg": 1.6286274339599343,
+      "peak_negative_roll_deg": -25.4375,
+      "peak_positive_roll_deg": 23.3125
+    },
+    "total": {
+      "samples": 400,
+      "xy_cm": 1.9553987364579404,
+      "z_cm": 1.2536682068166116,
+      "roll_deg": 2.356292330647215,
+      "pitch_deg": 1.582220770434576,
+      "yaw_deg": 1.4098780280148355,
+      "peak_negative_roll_deg": -25.4375,
+      "peak_positive_roll_deg": 23.3125
+    },
+    "matched_roll": {
+      "Below 20\u00b0": {
+        "ticks": 658,
+        "rmse_-10_ms": 1.797003182972673,
+        "rmse_0_ms": 1.9521478386915083,
+        "rmse_10_ms": 2.380959268214213
+      },
+      "At least 20\u00b0": {
+        "ticks": 138,
+        "rmse_-10_ms": 3.6039957929384387,
+        "rmse_0_ms": 3.796152701388801,
+        "rmse_10_ms": 4.222507497406182
+      },
+      "At least 25\u00b0": {
+        "ticks": 58,
+        "rmse_-10_ms": 4.403875205808124,
+        "rmse_0_ms": 4.524064545164399,
+        "rmse_10_ms": 4.8287713008704305
+      },
+      "At least 20\u00b0 on pass 1": {
+        "ticks": 69,
+        "rmse_-10_ms": 3.4276756444897694,
+        "rmse_0_ms": 3.837882503740255,
+        "rmse_10_ms": 4.442222564174042
+      },
+      "At least 20\u00b0 on pass 2": {
+        "ticks": 69,
+        "rmse_-10_ms": 3.7720831150980194,
+        "rmse_0_ms": 3.7539590503903235,
+        "rmse_10_ms": 3.990713948862516
+      }
+    },
+    "disarmed_passes": 10,
+    "raw_timer_counts": 6582,
+    "calibrated_ms": 6.660357142857142,
+    "log_sha256": "a697b6d8e04658956969de5b25af7a129820d4e78cbe7c0b7f262160c6653aad"
+  }
+}
